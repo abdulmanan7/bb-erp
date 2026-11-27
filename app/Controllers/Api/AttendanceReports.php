@@ -21,12 +21,14 @@ class AttendanceReports extends BaseApiController
 
         $range = $this->range();
         $days = AttendanceReport::days(AttendanceReport::sessions($range['from'], $range['to'], $employee['id']));
+        $timezone = config(Attendance::class)->defaultTimezone;
+        $allDays = AttendanceReport::withAbsences($days, $range['from'], $range['to'], $timezone);
         return $this->json([
             'employee' => ['id' => $employee['id'], 'name' => $employee['name'], 'designation' => $employee['designation'], 'shiftHours' => (float) $employee['shift_hours']],
             'month'    => $range['month'],
-            'timezone' => config(Attendance::class)->defaultTimezone,
-            'days'     => $days,
-            'summary'  => AttendanceReport::summary($days),
+            'timezone' => $timezone,
+            'days'     => $allDays,
+            'summary'  => AttendanceReport::summary($days) + ['daysAbsent' => count($allDays) - count($days)],
         ]);
     }
 

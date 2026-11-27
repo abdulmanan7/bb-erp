@@ -323,12 +323,12 @@ function employeeReportHtml(d){
   if(!d.employee)return '<p style="color:#8896a6">Could not load this report.</p>';
   const s=d.summary,tz=d.timezone;
   const card=(label,value)=>`<div class="s-card net" style="padding:13px 16px"><div class="label">${label}</div><div class="value" style="font-size:17px;margin-top:4px">${value}</div></div>`;
-  const dayRows=d.days.map(x=>`<tr><td style="white-space:nowrap">${dateStr(x.date)}</td><td>${fmtTime(x.firstCheckIn,tz)}</td><td>${lateBadge(x.lateMinutes,x.isLate)}</td><td>${fmtTime(x.lastCheckOut,tz)}</td>
+  const dayRows=d.days.map(x=>x.absent?`<tr style="background:#fff5f5"><td style="white-space:nowrap">${dateStr(x.date)}</td><td colspan="6"><span class="badge badge-expense">Absent</span></td></tr>`:`<tr><td style="white-space:nowrap">${dateStr(x.date)}</td><td>${fmtTime(x.firstCheckIn,tz)}</td><td>${lateBadge(x.lateMinutes,x.isLate)}</td><td>${fmtTime(x.lastCheckOut,tz)}</td>
     <td>${x.sessions}</td><td style="white-space:nowrap">${fmtDuration(x.totalSeconds)}</td>
     <td>${x.openSessions?'<span class="badge badge-warn" style="margin:1px">No check-out</span>':''}${x.exceptions.map(e=>`<span class="badge badge-warn" style="margin:1px">${esc(e)}</span>`).join('')||''}${!x.openSessions&&!x.exceptions.length?'—':''}</td></tr>`).join('');
   return `<h3 style="margin:16px 0 10px;color:var(--primary)">${esc(d.employee.name)}${d.employee.designation?` · ${esc(d.employee.designation)}`:''} · Shift ${d.employee.shiftHours} h — ${d.month}</h3>
     <div class="summary-cards" style="gap:10px;margin-bottom:14px">
-      ${card('Days present',s.daysPresent)}${card('Sessions',s.sessions)}${card('Total on site',fmtDuration(s.totalSeconds))}${card('Total hours',s.totalHours.toFixed(2))}${card('Days late',s.daysLate)}${card('Days with exceptions',s.daysWithExceptions)}
+      ${card('Days present',s.daysPresent)}${card('Days absent',s.daysAbsent)}${card('Sessions',s.sessions)}${card('Total on site',fmtDuration(s.totalSeconds))}${card('Total hours',s.totalHours.toFixed(2))}${card('Days late',s.daysLate)}${card('Days with exceptions',s.daysWithExceptions)}
     </div>
     <table class="list-table"><thead><tr><th>Date</th><th>First check-in</th><th>Late</th><th>Last check-out</th><th>Sessions</th><th>On site</th><th>Exceptions</th></tr></thead>
     <tbody>${dayRows||EMPTY_ROW(7,'No attendance recorded this month.')}</tbody></table>`;
@@ -340,7 +340,7 @@ function exportAttendanceReport(){
   let rows,name;
   if(arf.employeeId){
     rows=[['Date','First check-in','Late (min)','Last check-out','Sessions','On site (h)','Exceptions'],
-      ...d.days.map(x=>[x.date,x.firstCheckIn||'',x.lateMinutes??'',x.lastCheckOut||'',x.sessions,(x.totalSeconds/3600).toFixed(2),x.exceptions.join(' ')])];
+      ...d.days.map(x=>[x.date,x.firstCheckIn||'',x.lateMinutes??'',x.lastCheckOut||'',x.sessions,(x.totalSeconds/3600).toFixed(2),x.absent?'Absent':x.exceptions.join(' ')])];
     name=`attendance-${d.employee.name}-${arf.month}`;
   }else{
     rows=[['Employee','Designation','Days present','Sessions','On site (h)','Days late','Days with exceptions'],

@@ -4,6 +4,7 @@ namespace App\Libraries;
 
 use App\Models\AttendanceSessionModel;
 use DateTimeImmutable;
+use DateTimeZone;
 
 /** Builds per-day and per-month on-site totals from attendance sessions and their location trail. */
 final class AttendanceReport
@@ -108,6 +109,19 @@ final class AttendanceReport
         }
         ksort($days);
         return array_values($days);
+    }
+
+    /** Adds an absent row for every date in the range, up to and including today, that has no attendance. */
+    public static function withAbsences(array $days, string $from, string $to, string $timezone): array
+    {
+        $last = min($to, (new DateTimeImmutable('now', new DateTimeZone($timezone)))->format('Y-m-d'));
+        $byDate = array_column($days, null, 'date');
+        for ($date = new DateTimeImmutable($from); $date->format('Y-m-d') <= $last; $date = $date->modify('+1 day')) {
+            $key = $date->format('Y-m-d');
+            $byDate[$key] ??= ['date' => $key, 'absent' => true, 'sessions' => 0, 'totalSeconds' => 0, 'firstCheckIn' => null, 'lateMinutes' => null, 'isLate' => false, 'lastCheckOut' => null, 'openSessions' => 0, 'exceptions' => []];
+        }
+        ksort($byDate);
+        return array_values($byDate);
     }
 
     public static function summary(array $days): array
