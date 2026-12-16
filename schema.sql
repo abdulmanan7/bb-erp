@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `username` varchar(60) NOT NULL UNIQUE,
   `password` varchar(255) NOT NULL,
   `type` enum('admin','staff') NOT NULL DEFAULT 'staff',
+  `mobile_role` enum('employee','ceo') NOT NULL DEFAULT 'employee',
+  `permissions` varchar(255) NOT NULL DEFAULT '',
   `created_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -346,6 +348,7 @@ CREATE TABLE IF NOT EXISTS `notifications` (
   `body` text,
   `reference_type` varchar(30) NOT NULL DEFAULT '',
   `reference_id` varchar(32) NOT NULL DEFAULT '',
+  `created_by` varchar(100) NOT NULL DEFAULT '',
   `dedupe_key` varchar(120) DEFAULT NULL,
   `push_status` enum('pending','sent','failed','skipped') NOT NULL DEFAULT 'pending',
   `read_at` datetime DEFAULT NULL,

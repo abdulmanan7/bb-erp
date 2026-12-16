@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Api;
 
+use App\Libraries\Access;
 use App\Models\EmployeeModel;
 use App\Models\MobileSessionModel;
 use App\Models\UserModel;
@@ -130,6 +131,12 @@ class Employees extends BaseApiController
 
         $username = trim((string) ($b['username'] ?? ''));
         $data = ['name' => $name, 'username' => $username, 'type' => 'staff'];
+        if (array_key_exists('mobileRole', $b)) {
+            $data['mobile_role'] = Access::role($b['mobileRole']);
+        }
+        if (array_key_exists('permissions', $b)) {
+            $data['permissions'] = Access::toColumn($b['permissions']);
+        }
         $password = (string) ($b['password'] ?? '');
         if ($password !== '') {
             $data['password'] = password_hash($password, PASSWORD_DEFAULT);

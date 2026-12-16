@@ -102,6 +102,16 @@ $routes->group('api', static function (RouteCollection $routes) {
         $routes->get('announcements', 'Api\Mobile\Announcements::index', ['filter' => 'auth:employee']);
         $routes->get('announcements/(:segment)', 'Api\Mobile\Announcements::show/$1', ['filter' => 'auth:employee']);
 
+        // Permission-based features, granted per login by an admin (see App\Libraries\Access)
+        $routes->get('approvals/leaves', 'Api\Leaves::index', ['filter' => 'auth:employee,leaves.approve']);
+        $routes->get('approvals/leaves/(:segment)', 'Api\Leaves::show/$1', ['filter' => 'auth:employee,leaves.approve']);
+        $routes->post('approvals/leaves/(:segment)/review', 'Api\Leaves::review/$1', ['filter' => 'auth:employee,leaves.approve']);
+        $routes->get('recipients', 'Api\Announcements::recipients', ['filter' => 'auth:employee,announcements.send']);
+        $routes->post('announcements', 'Api\Announcements::create', ['filter' => 'auth:employee,announcements.send']);
+        $routes->post('notifications', 'Api\Announcements::notify', ['filter' => 'auth:employee,announcements.send']);
+        $routes->get('executive/summary', 'Api\Mobile\Executive::summary', ['filter' => 'auth:employee,executive.view']);
+        $routes->get('executive/heads/(:segment)', 'Api\Mobile\Executive::head/$1', ['filter' => 'auth:employee,executive.view']);
+
         $routes->get('notifications', 'Api\Mobile\Notifications::index', ['filter' => 'auth:employee']);
         $routes->get('notifications/(:segment)', 'Api\Mobile\Notifications::show/$1', ['filter' => 'auth:employee']);
 

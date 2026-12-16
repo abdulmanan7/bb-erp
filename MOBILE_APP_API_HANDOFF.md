@@ -31,7 +31,7 @@ Response:
 
 ```json
 {
-  "user": { "role": "employee", "uid": "...", "name": "Ali", "username": "ali", "id": "<employeeId>" },
+  "user": { "role": "employee", "uid": "...", "name": "Ali", "username": "ali", "id": "<employeeId>", "mobileRole": "employee", "permissions": [] },
   "tokens": {
     "accessToken": "...",
     "accessExpiresAt": "2026-10-27T11:13:35Z",
@@ -46,7 +46,7 @@ Response:
 
 ### Refresh
 
-`POST /mobile/refresh` with `{ "refreshToken": "..." }` returns a **new** `tokens` object.
+`POST /mobile/refresh` with `{ "refreshToken": "..." }` returns a **new** `tokens` object, plus the current `user`. Store both: this is how role and permission changes reach a signed-in app.
 
 - **Store the new refresh token every time.** The old one is revoked immediately.
 - Presenting an old, already-used refresh token revokes the whole session. This protects against token theft.
@@ -259,6 +259,8 @@ Notification object: `id`, `category` (`leave`, `announcement`, ...), `title`, `
 **Deep linking from push:** the push `data` payload contains `notificationId`, `category`, `referenceType`, and `referenceId`. Map these to screens:
 - `category=leave` with `referenceType=leave`: open the leave detail for `referenceId`.
 - `category=announcement` with `referenceType=announcement`: open the announcement detail for `referenceId`.
+- `category=leave` with `referenceType=leave_approval`: sent to approvers. Open the leave review screen for `referenceId`.
+- `category=message`: written by a person (`createdBy`). There is nothing further to open.
 
 Each notification is created once per event, so the app does not receive duplicate notifications for the same leave decision or announcement publish.
 
@@ -286,6 +288,9 @@ Each notification is created once per event, so the app does not receive duplica
 | 401 | `SESSION_EXPIRED` | Refresh token dead. Send the user to login. |
 | 401 | (none, "Not logged in") | Access token invalid or expired. Refresh once and retry. |
 | 403 | `PROJECT_NOT_ASSIGNED` | Not assigned to that project. |
+| 403 | `PERMISSION_DENIED` | The login does not hold the required permission. Show `error`. |
+| 403 | `SELF_REVIEW` | Approvers cannot review their own leave. |
+| 409 | `LEAVE_NOT_PENDING` | Someone already reviewed this request. Reload it. |
 | 403 | (none) | Wrong role (admin account). Not expected for employees. |
 | 404 | `PROJECT_NOT_FOUND`, `SESSION_NOT_FOUND` | Refresh local state. |
 | 409 | `ALREADY_CHECKED_IN` | Refresh status and show "already checked in". |
@@ -391,3 +396,38 @@ Spending object:
 - Changing the password signs out **all** mobile sessions, including this device. After success, clear local tokens and send the user to login.
 
 Run the migration `migrate_attendance_mobile.sql` on the target database before testing. It is also appended to `schema.sql` for new installs.
+
+## 15. Roles and permissions
+
+An admin sets these under Employees → Enable System Login. `user.permissions` in the login and refresh responses lists everything the login may do. Use it to decide what to show. The server checks it again on every request, so a revoked permission stops working immediately.
+
+| Permission | Allows | Who has it |
+|---|---|---|
+| `leaves.approve` | Review leave requests | Granted per employee, and every CEO |
+| `announcements.send` | Send announcements and notifications | Granted per employee, and every CEO |
+| `executive.view` | Company financial summary | CEO only. It cannot be granted separately. |
+
+Existing databases need `migrate_mobile_roles.sql` before this code is deployed.
+
+### Leave approvals (`leaves.approve`)
+
+- `GET /mobile/approvals/leaves?status=pending` (paginated). Leave objects also carry `employeeId`, `employeeName` and `reviewedBy`.
+- `GET /mobile/approvals/leaves/{id}`
+- `POST /mobile/approvals/leaves/{id}/review` with `{ "status": "approved|rejected", "remarks": "" }`
+
+Approvers are notified when an employee submits a request.
+
+### Announcements and notifications (`announcements.send`)
+
+- `GET /mobile/recipients` returns `{ "employees": [ { "id", "name", "designation" } ] }`.
+- `POST /mobile/announcements` with `{ "title", "content", "audience": "all|selected", "employeeIds": [], "publish": true, "requestId" }`. Without `publish` it is saved as a draft.
+- `POST /mobile/notifications` with `{ "title", "message", "audience", "employeeIds", "requestId" }`. It appears only in notifications, not on the notice board. Maximum 500 characters.
+
+`requestId` is 32 lowercase hex characters. Send the same one when retrying, so nobody is notified twice.
+
+### Executive summary (`executive.view`)
+
+- `GET /mobile/executive/summary?from=YYYY-MM-DD&to=YYYY-MM-DD` (default: this month so far). Returns `cash` and `previous` (the comparison period), `overallBalance`, every account head in `heads`, a six-month `trend`, `outstanding`, `largestPayments` and today's `team` counts.
+- `GET /mobile/executive/heads/{id}?from=&to=` returns one head with its sub-heads and latest 50 vouchers.
+
+Cash figures follow the admin dashboard: receipt vouchers are cash in, payment vouchers are cash out, by voucher date. `outstanding` is always the position now, whatever dates are selected.

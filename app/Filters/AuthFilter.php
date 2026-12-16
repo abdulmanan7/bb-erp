@@ -2,8 +2,10 @@
 
 namespace App\Filters;
 
+use App\Libraries\Access;
 use App\Libraries\ApiUser;
 use App\Models\MobileSessionModel;
+use App\Models\UserModel;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -12,6 +14,7 @@ use CodeIgniter\HTTP\ResponseInterface;
  * Usage: ['filter' => 'auth']           — any logged-in user (cookie session or mobile bearer token)
  *        ['filter' => 'auth:admin']     — admin only
  *        ['filter' => 'auth:employee']  — employee accounts only (mobile app)
+ *        ['filter' => 'auth:employee,leaves.approve'] — employee accounts holding that permission (see Access)
  */
 class AuthFilter implements FilterInterface
 {
@@ -26,6 +29,11 @@ class AuthFilter implements FilterInterface
         }
         if ($arguments !== null && in_array('employee', $arguments, true) && $user['role'] !== 'employee') {
             return service('response')->setStatusCode(403)->setJSON(['error' => 'Employee access required']);
+        }
+        // Read from the database, not the session, so a revoked permission stops working at once.
+        $required = array_intersect(Access::ALL, $arguments ?? []);
+        if ($required !== [] && array_diff($required, Access::permissions((new UserModel())->find($user['uid']) ?? [])) !== []) {
+            return service('response')->setStatusCode(403)->setJSON(['error' => 'You do not have permission to do this.', 'code' => 'PERMISSION_DENIED']);
         }
     }
 

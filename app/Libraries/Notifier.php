@@ -21,7 +21,7 @@ final class Notifier
     /**
      * @param list<string> $employeeIds
      */
-    public function notify(array $employeeIds, string $category, string $title, string $body, string $referenceType, string $referenceId, string $dedupePrefix): void
+    public function notify(array $employeeIds, string $category, string $title, string $body, string $referenceType, string $referenceId, string $dedupePrefix, string $createdBy = ''): void
     {
         $employeeIds = array_values(array_unique(array_filter($employeeIds)));
         $keys = array_map(fn (string $employeeId) => "{$dedupePrefix}:{$employeeId}", $employeeIds);
@@ -42,6 +42,7 @@ final class Notifier
                 'body'           => $body,
                 'reference_type' => $referenceType,
                 'reference_id'   => $referenceId,
+                'created_by'     => $createdBy,
                 'dedupe_key'     => "{$dedupePrefix}:{$employeeId}",
                 'push_status'    => 'pending',
                 'created_at'     => $now,

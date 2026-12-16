@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Api;
 
+use App\Libraries\Access;
 use App\Models\EmployeeModel;
 use App\Models\HeadModel;
 use App\Models\InvoiceItemModel;
@@ -136,6 +137,8 @@ class Backup extends BaseApiController
                 'username'    => (string) ($u['username'] ?? ''),
                 'password'    => $this->storePassword((string) ($u['password'] ?? '')),
                 'type'        => $type,
+                'mobile_role' => Access::role($u['mobileRole'] ?? null),
+                'permissions' => Access::toColumn($u['permissions'] ?? []),
                 'created_at'  => $this->now(),
             ]);
         }

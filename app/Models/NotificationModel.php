@@ -14,7 +14,7 @@ class NotificationModel extends Model
     protected $useTimestamps = false;
     protected $allowedFields = [
         'id', 'employee_id', 'category', 'title', 'body', 'reference_type', 'reference_id',
-        'dedupe_key', 'push_status', 'read_at', 'created_at',
+        'created_by', 'dedupe_key', 'push_status', 'read_at', 'created_at',
     ];
 
     public function listQuery(string $employeeId, bool $unreadOnly): BaseBuilder
@@ -48,6 +48,7 @@ class NotificationModel extends Model
             'body'          => $r['body'] ?? '',
             'referenceType' => $r['reference_type'],
             'referenceId'   => $r['reference_id'],
+            'createdBy'     => $r['created_by'] ?? '',
             'read'          => $r['read_at'] !== null,
             'createdAt'     => Clock::iso($r['created_at']),
         ];

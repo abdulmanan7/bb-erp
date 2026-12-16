@@ -42,11 +42,13 @@ class Session extends BaseApiController
 
     public function refresh(): ResponseInterface
     {
-        $tokens = (new MobileSessionModel())->rotate((string) ($this->body()['refreshToken'] ?? ''));
+        $sessions = new MobileSessionModel();
+        $tokens = $sessions->rotate((string) ($this->body()['refreshToken'] ?? ''));
         if (! $tokens) {
             return $this->fail('Your session has ended. Please sign in again.', 401, 'SESSION_EXPIRED');
         }
-        return $this->json(['tokens' => $tokens]);
+        // The app refreshes its stored user here, so role changes reach it without a new login.
+        return $this->json(['user' => $sessions->userForAccessToken($tokens['accessToken']), 'tokens' => $tokens]);
     }
 
     public function logout(): ResponseInterface

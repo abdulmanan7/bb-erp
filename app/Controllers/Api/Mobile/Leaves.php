@@ -3,9 +3,13 @@
 namespace App\Controllers\Api\Mobile;
 
 use App\Controllers\Api\BaseApiController;
+use App\Libraries\Access;
+use App\Libraries\Notifier;
 use App\Models\LeaveRequestModel;
 use App\Models\LeaveTypeModel;
+use App\Models\UserModel;
 use CodeIgniter\HTTP\ResponseInterface;
+use Throwable;
 
 class Leaves extends BaseApiController
 {
@@ -78,7 +82,9 @@ class Leaves extends BaseApiController
             'created_at'    => $now,
             'updated_at'    => $now,
         ]);
-        return $this->json(['leave' => LeaveRequestModel::map($m->detailed($id))], 201);
+        $row = $m->detailed($id);
+        $this->notifyApprovers($row);
+        return $this->json(['leave' => LeaveRequestModel::map($row)], 201);
     }
 
     public function cancel(string $id): ResponseInterface
@@ -94,5 +100,23 @@ class Leaves extends BaseApiController
 
         $m->update($id, ['status' => 'cancelled', 'updated_at' => $this->now()]);
         return $this->json(['leave' => LeaveRequestModel::map($m->detailed($id))]);
+    }
+
+    /** The request is already saved, so a delivery problem must not fail it. */
+    private function notifyApprovers(array $leave): void
+    {
+        try {
+            (new Notifier())->notify(
+                array_diff((new UserModel())->employeeIdsWith(Access::LEAVES_APPROVE), [$leave['employee_id']]),
+                'leave',
+                "Leave request from {$leave['employee_name']}",
+                "{$leave['leave_type_name']} from {$leave['start_date']} to {$leave['end_date']}. Tap to review.",
+                'leave_approval',
+                $leave['id'],
+                "leave:{$leave['id']}:requested"
+            );
+        } catch (Throwable $e) {
+            log_message('error', 'Leave approver notification failed: {message}', ['message' => $e->getMessage()]);
+        }
     }
 }

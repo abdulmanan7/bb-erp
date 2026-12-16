@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Libraries\Access;
 use CodeIgniter\Model;
 
 class UserModel extends Model
@@ -11,7 +12,7 @@ class UserModel extends Model
     protected $returnType = 'array';
     protected $useTimestamps = false;
     protected $allowedFields = [
-        'id', 'employee_id', 'name', 'username', 'password', 'type', 'created_at',
+        'id', 'employee_id', 'name', 'username', 'password', 'type', 'mobile_role', 'permissions', 'created_at',
     ];
 
     public function findByUsername(string $username): ?array
@@ -22,6 +23,16 @@ class UserModel extends Model
     public function findByEmployee(string $employeeId): ?array
     {
         return $this->where('employee_id', $employeeId)->first();
+    }
+
+    /** @return list<string> employee ids of every login holding the permission */
+    public function employeeIdsWith(string $permission): array
+    {
+        $users = array_filter(
+            $this->where('type', 'staff')->findAll(),
+            fn ($user) => in_array($permission, Access::permissions($user), true)
+        );
+        return array_values(array_column($users, 'employee_id'));
     }
 
     public static function isHashed(string $stored): bool
@@ -58,6 +69,8 @@ class UserModel extends Model
         ];
         if ($payload['role'] === 'employee') {
             $payload['id'] = $user['employee_id'];
+            $payload['mobileRole'] = Access::role($user['mobile_role'] ?? null);
+            $payload['permissions'] = Access::permissions($user);
         }
         return $payload;
     }
@@ -80,6 +93,8 @@ class UserModel extends Model
             'name'       => $r['name'],
             'username'   => $r['username'],
             'type'       => $r['type'],
+            'mobileRole'  => Access::role($r['mobile_role'] ?? null),
+            'permissions' => Access::granted($r),
             'createdAt'  => $r['created_at'] ?? null,
         ];
     }

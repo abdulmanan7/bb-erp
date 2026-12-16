@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Libraries\Access;
 use CodeIgniter\Model;
 
 class EmployeeModel extends Model
@@ -51,6 +52,8 @@ class EmployeeModel extends Model
             'shiftHours'   => (float) ($r['shift_hours'] ?? 8),
             'loginEnabled' => $user !== null,
             'username'     => $user['username'] ?? '',
+            'mobileRole'   => Access::role($user['mobile_role'] ?? null),
+            'permissions'  => Access::granted($user ?? []),
             'assignedHeads' => $this->assignedHeadIds($r['id']),
             'createdAt'    => $r['created_at'] ?? null,
         ];

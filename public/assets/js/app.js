@@ -451,11 +451,29 @@ function renderEmployeesPage(){
       <thead><tr><th>Name</th><th>Phone</th><th>Designation</th><th>Salary</th><th>Login</th><th>Allowed Heads</th><th>Actions</th></tr></thead>
       <tbody>${rows.map(emp=>{
         const heads=(emp.assignedHeads||[]).map(id=>{const h=db.heads.find(x=>x.id===id);return h?`<span class="badge badge-neutral" style="margin:1px">${h.name}</span>`:null;}).filter(Boolean).join('');
-        const lb=emp.loginEnabled?`<span class="badge badge-income"><i class="fa-solid fa-check"></i> ${emp.username}</span>`:`<span class="badge badge-neutral">Disabled</span>`;
+        const lb=emp.loginEnabled?`<span class="badge badge-income"><i class="fa-solid fa-check"></i> ${emp.username}</span>${mobileAccessBadge(emp)}`:`<span class="badge badge-neutral">Disabled</span>`;
         return `<tr><td><strong>${emp.name}</strong></td><td>${emp.phone||'—'}</td><td>${emp.designation||'—'}</td><td style="white-space:nowrap">${emp.basic?`<strong>${money(emp.basic)}</strong>`:'—'}</td><td>${lb}</td><td>${heads||'—'}</td>
         <td><button class="link-btn" onclick="employeeForm('${emp.id}')"><i class="fa-solid fa-pen-to-square"></i></button> <button class="link-btn danger" onclick="deleteEmployee('${emp.id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`;
       }).join('')||'<tr class="empty-row"><td colspan="7">No employees match the filters.</td></tr>'}</tbody>
     </table>`);
+}
+
+const MOBILE_PERMISSIONS=[
+  {key:'leaves.approve',label:'Approve or reject leave requests'},
+  {key:'announcements.send',label:'Send announcements and notifications'},
+];
+function mobileAccessBadge(emp){
+  if(!emp.loginEnabled)return '';
+  if(emp.mobileRole==='ceo')return ' <span class="badge badge-warn">CEO</span>';
+  const n=(emp.permissions||[]).length;
+  return n?` <span class="badge badge-neutral" title="${MOBILE_PERMISSIONS.filter(p=>emp.permissions.includes(p.key)).map(p=>p.label).join(', ')}">${n} permission${n===1?'':'s'}</span>`:'';
+}
+function toggleMobileRole(){
+  const ceo=document.getElementById('eRole').value==='ceo';
+  document.getElementById('ePerms').style.display=ceo?'none':'';
+  document.getElementById('eRoleHint').textContent=ceo
+    ?'Sees the company financial summary in the mobile app, and can approve leave and send announcements.'
+    :'Choose what this employee can do in the mobile app besides their own attendance, leave and spending.';
 }
 
 function employeeForm(id){
@@ -487,22 +505,31 @@ function employeeForm(id){
           <div><label>Username</label><input id="eUser" value="${emp.username||''}"></div>
           <div><label>Password</label><input id="ePass" type="password" placeholder="${id?'Leave blank to keep current':''}"></div>
         </div>
+        <label>Mobile App Role</label>
+        <select id="eRole" onchange="toggleMobileRole()">
+          <option value="employee" ${emp.mobileRole==='ceo'?'':'selected'}>Employee</option>
+          <option value="ceo" ${emp.mobileRole==='ceo'?'selected':''}>CEO</option>
+        </select>
+        <p id="eRoleHint" style="font-size:12px;color:#8896a6;margin:4px 0 2px"></p>
+        <div id="ePerms" class="checklist">${MOBILE_PERMISSIONS.map(p=>`<label class="chk"><input type="checkbox" value="${p.key}" ${(emp.permissions||[]).includes(p.key)?'checked':''}>${p.label}</label>`).join('')}</div>
         <label>Allowed Account Heads</label>
-        <div class="checklist">${checks}</div>
+        <div id="eHeads" class="checklist">${checks}</div>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
         <button type="submit" class="btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save</button>
       </div>
     </form>`);
+  toggleMobileRole();
 }
 
 function toggleLoginFields(){document.getElementById('loginFields').style.display=document.getElementById('eLogin').checked?'block':'none';}
 
 async function saveEmployee(e,id){
   e.preventDefault();
-  const assignedHeads=[...document.querySelectorAll('#loginFields input[type=checkbox]:checked')].map(c=>c.value);
+  const assignedHeads=[...document.querySelectorAll('#eHeads input:checked')].map(c=>c.value);
   const data={name:document.getElementById('eName').value.trim(),phone:document.getElementById('ePhone').value.trim(),designation:document.getElementById('eDesig').value.trim(),loginEnabled:document.getElementById('eLogin').checked,username:document.getElementById('eUser').value.trim(),password:document.getElementById('ePass').value,assignedHeads,
+    mobileRole:document.getElementById('eRole').value,permissions:[...document.querySelectorAll('#ePerms input:checked')].map(c=>c.value),
     shiftHours:Number(document.getElementById('eShift').value)||8,
     basic:Number(document.getElementById('eBasic').value)||0,allowance:Number(document.getElementById('eAllow').value)||0,
     deduction:Number(document.getElementById('eDeduct').value)||0,bonus:Number(document.getElementById('eBonus').value)||0};
