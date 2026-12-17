@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(python3)",
+      "Exec(node)",
+      "Exec(php)"
+    ]
+  }
+}

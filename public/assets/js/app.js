@@ -48,6 +48,8 @@ let reportMeta={from:'',to:''};
 function money(n){return (db.settings.currency||'Rs')+' '+Number(n||0).toLocaleString('en-PK');}
 function dateStr(d){if(!d||d==='-')return '-';const dt=new Date(d);return isNaN(dt)?d:dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
 function initials(n){return(n||'BB').split(' ').filter(Boolean).map(w=>w[0]).join('').substring(0,2).toUpperCase();}
+/* Attendance and salary skip the CEO. keepId keeps someone already chosen on an existing record. */
+function staffEmployees(keepId){return db.employees.filter(e=>e.mobileRole!=='ceo'||e.id===keepId);}
 function currentEmployee(){return db.employees.find(e=>e.id===session?.id);}
 function applyTheme(){
   document.documentElement.style.setProperty('--primary',db.settings.primary||'#0b2e4f');
@@ -452,7 +454,7 @@ function renderEmployeesPage(){
       <tbody>${rows.map(emp=>{
         const heads=(emp.assignedHeads||[]).map(id=>{const h=db.heads.find(x=>x.id===id);return h?`<span class="badge badge-neutral" style="margin:1px">${h.name}</span>`:null;}).filter(Boolean).join('');
         const lb=emp.loginEnabled?`<span class="badge badge-income"><i class="fa-solid fa-check"></i> ${emp.username}</span>${mobileAccessBadge(emp)}`:`<span class="badge badge-neutral">Disabled</span>`;
-        return `<tr><td><strong>${emp.name}</strong></td><td>${emp.phone||'—'}</td><td>${emp.designation||'—'}</td><td style="white-space:nowrap">${emp.basic?`<strong>${money(emp.basic)}</strong>`:'—'}</td><td>${lb}</td><td>${heads||'—'}</td>
+        return `<tr><td><strong>${emp.name}</strong></td><td>${emp.phone||'—'}</td><td>${emp.designation||'—'}</td><td style="white-space:nowrap">${emp.basic&&emp.mobileRole!=='ceo'?`<strong>${money(emp.basic)}</strong>`:'—'}</td><td>${lb}</td><td>${heads||'—'}</td>
         <td><button class="link-btn" onclick="employeeForm('${emp.id}')"><i class="fa-solid fa-pen-to-square"></i></button> <button class="link-btn danger" onclick="deleteEmployee('${emp.id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`;
       }).join('')||'<tr class="empty-row"><td colspan="7">No employees match the filters.</td></tr>'}</tbody>
     </table>`);
@@ -471,8 +473,9 @@ function mobileAccessBadge(emp){
 function toggleMobileRole(){
   const ceo=document.getElementById('eRole').value==='ceo';
   document.getElementById('ePerms').style.display=ceo?'none':'';
+  document.getElementById('eSalary').style.display=ceo&&document.getElementById('eLogin').checked?'none':'';
   document.getElementById('eRoleHint').textContent=ceo
-    ?'Sees the company financial summary in the mobile app, and can approve leave and send announcements.'
+    ?'Sees the company financial summary in the mobile app, and can approve leave and send announcements. Not included in attendance or salary.'
     :'Choose what this employee can do in the mobile app besides their own attendance, leave and spending.';
 }
 
@@ -487,6 +490,7 @@ function employeeForm(id){
         <div><label>Designation</label><input id="eDesig" value="${emp.designation||''}"></div>
         <div><label>Shift Length (hours)</label><input id="eShift" type="number" step="0.5" min="1" max="24" value="${emp.shiftHours||8}" required></div>
       </div>
+      <div id="eSalary">
       <hr class="section-divider">
       <strong style="font-size:12.5px;color:var(--primary)"><i class="fa-solid fa-money-bill-wave"></i> SALARY DEFAULTS</strong>
       <p style="font-size:12px;color:#8896a6;margin:4px 0 2px">Auto-filled when generating a salary slip.</p>
@@ -497,6 +501,7 @@ function employeeForm(id){
       <div class="row-inline">
         <div><label>Deductions</label><input type="number" id="eDeduct" value="${emp.deduction||0}" min="0"></div>
         <div><label>Bonus</label><input type="number" id="eBonus" value="${emp.bonus||0}" min="0"></div>
+      </div>
       </div>
       <hr class="section-divider">
       <label><input type="checkbox" id="eLogin" ${emp.loginEnabled?'checked':''} onchange="toggleLoginFields()"> Enable System Login</label>
@@ -523,7 +528,7 @@ function employeeForm(id){
   toggleMobileRole();
 }
 
-function toggleLoginFields(){document.getElementById('loginFields').style.display=document.getElementById('eLogin').checked?'block':'none';}
+function toggleLoginFields(){document.getElementById('loginFields').style.display=document.getElementById('eLogin').checked?'block':'none';toggleMobileRole();}
 
 async function saveEmployee(e,id){
   e.preventDefault();
@@ -1549,7 +1554,7 @@ function salaryForm(id){
   const pv=s.voucherId?db.vouchers.find(v=>v.id===s.voucherId):null;
   const selHead=pv?.headId||defaultSalHead();
   const selSub=pv?.subHeadId||'';
-  const empOpts=db.employees.map(e=>`<option value="${e.id}" ${s.employeeId===e.id?'selected':''}>${e.name}${e.designation?' - '+e.designation:''}</option>`).join('');
+  const empOpts=staffEmployees(s.employeeId).map(e=>`<option value="${e.id}" ${s.employeeId===e.id?'selected':''}>${e.name}${e.designation?' - '+e.designation:''}</option>`).join('');
   showModal(`<div class="modal-header"><h3>${id?'Edit':'Generate'} Salary Slip</h3><button class="modal-close" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
     <form onsubmit="saveSalary(event,'${id||''}')">
       <label>Select Employee (optional)</label>

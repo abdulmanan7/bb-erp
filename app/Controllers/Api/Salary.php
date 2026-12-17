@@ -97,7 +97,7 @@ class Salary extends BaseApiController
     }
 
     /**
-     * Creates a pending slip for every employee who doesn't already have one
+     * Creates a pending slip for every employee except the CEO who doesn't already have one
      * for the given month/year, using their salary defaults.
      */
     public function generate(): ResponseInterface
@@ -108,7 +108,7 @@ class Salary extends BaseApiController
 
         $m = new SalarySlipModel();
         $created = 0;
-        foreach ((new EmployeeModel())->findAll() as $e) {
+        foreach ((new EmployeeModel())->staff()->findAll() as $e) {
             $dup = $m->where('employee_id', $e['id'])
                 ->where('sal_month', $month)->where('sal_year', $year)->first();
             if ($dup) {

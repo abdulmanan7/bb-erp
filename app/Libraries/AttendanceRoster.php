@@ -8,7 +8,7 @@ use Config\Attendance;
 use DateTimeImmutable;
 use DateTimeZone;
 
-/** Every employee with their status for a day: checked in, checked out, on leave, or not checked in. */
+/** Every employee except the CEO, with their status for a day: checked in, checked out, on leave, or not checked in. */
 final class AttendanceRoster
 {
     public static function today(): string
@@ -42,7 +42,7 @@ final class AttendanceRoster
 
         $rows = array_map(
             fn ($employee) => self::row($employee, $sessionByEmployee[$employee['id']] ?? null, $leaveByEmployee[$employee['id']] ?? null),
-            (new EmployeeModel())->orderBy('name', 'ASC')->findAll()
+            (new EmployeeModel())->staff()->orderBy('name', 'ASC')->findAll()
         );
         $count = fn (string $status) => count(array_filter($rows, fn ($r) => $r['status'] === $status));
 

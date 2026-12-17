@@ -32,7 +32,7 @@ class AttendanceReports extends BaseApiController
         ]);
     }
 
-    /** Monthly totals for every employee, including those with no attendance (for salary sheets). */
+    /** Monthly totals for every employee except the CEO, including those with no attendance (for salary sheets). */
     public function summary(): ResponseInterface
     {
         AttendanceAutoClose::closeExpired();
@@ -42,7 +42,7 @@ class AttendanceReports extends BaseApiController
             $byEmployee[$session['employeeId']][] = $session;
         }
 
-        $employees = (new EmployeeModel())->orderBy('name', 'ASC')->findAll();
+        $employees = (new EmployeeModel())->staff()->orderBy('name', 'ASC')->findAll();
         $rows = array_map(function ($employee) use ($byEmployee) {
             $days = AttendanceReport::days($byEmployee[$employee['id']] ?? []);
             return [

@@ -95,7 +95,7 @@ async function toggleProject(id){
 function projectForm(id){
   const p=id?remoteSlot('projects').data.find(x=>x.id===id):{name:'',description:'',address:'',latitude:DEFAULT_CENTER[0],longitude:DEFAULT_CENTER[1],radiusM:100,timezone:'Asia/Karachi',status:'active',assignedEmployees:[]};
   const assigned=new Set(p.assignedEmployees.map(e=>e.id));
-  const emps=db.employees.map(e=>`<label class="chk"><input type="checkbox" value="${e.id}" ${assigned.has(e.id)?'checked':''}>${esc(e.name)}${e.designation?` <span style="color:#8896a6;margin-left:4px">· ${esc(e.designation)}</span>`:''}</label>`).join('')||'<p style="font-size:13px;color:#888">Add employees first.</p>';
+  const emps=staffEmployees().map(e=>`<label class="chk"><input type="checkbox" value="${e.id}" ${assigned.has(e.id)?'checked':''}>${esc(e.name)}${e.designation?` <span style="color:#8896a6;margin-left:4px">· ${esc(e.designation)}</span>`:''}</label>`).join('')||'<p style="font-size:13px;color:#888">Add employees first.</p>';
   const tzOpts=timezones().map(z=>`<option ${z===p.timezone?'selected':''}>${z}</option>`).join('');
   showModal(`<div class="modal-header"><h3>${id?'Edit':'Add'} Project</h3><button class="modal-close" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
     <form onsubmit="saveProject(event,'${id||''}')">
@@ -297,7 +297,7 @@ function openEmployeeReport(employeeId,date){
 
 function renderAttendanceReportPage(){
   const d=remoteSlot('attreport').data;
-  const emps=db.employees.map(e=>`<option value="${e.id}" ${arf.employeeId===e.id?'selected':''}>${esc(e.name)}</option>`).join('');
+  const emps=staffEmployees().map(e=>`<option value="${e.id}" ${arf.employeeId===e.id?'selected':''}>${esc(e.name)}</option>`).join('');
   const body=d===null?'<p style="color:#8896a6">Loading…</p>':arf.employeeId?employeeReportHtml(d):summaryReportHtml(d);
   return shell(`
     <div class="page-header"><h2><i class="fa-solid fa-clock"></i> Attendance Report</h2>

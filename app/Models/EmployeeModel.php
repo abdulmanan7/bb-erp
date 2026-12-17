@@ -16,6 +16,16 @@ class EmployeeModel extends Model
         'basic_salary', 'allowance', 'deduction', 'bonus', 'shift_hours', 'created_at',
     ];
 
+    /** Employees who record attendance and receive salary slips. The CEO does neither. */
+    public function staff(): static
+    {
+        return $this->where(
+            'NOT EXISTS (SELECT 1 FROM users u WHERE u.employee_id = employees.id AND u.mobile_role = ' . $this->db->escape(Access::ROLE_CEO) . ')',
+            null,
+            false
+        );
+    }
+
     public function assignedHeadIds(string $employeeId): array
     {
         return array_column(
