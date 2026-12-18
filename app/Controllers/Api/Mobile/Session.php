@@ -29,7 +29,7 @@ class Session extends BaseApiController
 
         $users = new UserModel();
         $user = $users->findByUsername($username);
-        if (! $user || $user['type'] !== 'staff' || ! UserModel::passwordMatches($password, (string) $user['password'])) {
+        if (! $user || ! in_array($user['type'], ['staff', 'admin'], true) || ! UserModel::passwordMatches($password, (string) $user['password'])) {
             return $this->fail('Invalid username or password.', 401, 'INVALID_CREDENTIALS');
         }
         $users->rehashIfPlain($user, $password);

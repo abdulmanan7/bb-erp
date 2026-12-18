@@ -463,6 +463,7 @@ function renderEmployeesPage(){
 const MOBILE_PERMISSIONS=[
   {key:'leaves.approve',label:'Approve or reject leave requests'},
   {key:'announcements.send',label:'Send announcements and notifications'},
+  {key:'team.view',label:'See team attendance status'},
 ];
 function mobileAccessBadge(emp){
   if(!emp.loginEnabled)return '';
@@ -475,7 +476,7 @@ function toggleMobileRole(){
   document.getElementById('ePerms').style.display=ceo?'none':'';
   document.getElementById('eSalary').style.display=ceo&&document.getElementById('eLogin').checked?'none':'';
   document.getElementById('eRoleHint').textContent=ceo
-    ?'Sees the company financial summary in the mobile app, and can approve leave and send announcements. Not included in attendance or salary.'
+    ?'Sees the company financial summary in the mobile app, and can approve leave, send announcements and see team status. Not included in attendance or salary.'
     :'Choose what this employee can do in the mobile app besides their own attendance, leave and spending.';
 }
 

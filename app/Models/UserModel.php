@@ -70,8 +70,12 @@ class UserModel extends Model
         if ($payload['role'] === 'employee') {
             $payload['id'] = $user['employee_id'];
             $payload['mobileRole'] = Access::role($user['mobile_role'] ?? null);
-            $payload['permissions'] = Access::permissions($user);
+        } else {
+            // The admin has no employee record: no attendance, leave, spending or inbox in the app.
+            $payload['id'] = '';
+            $payload['mobileRole'] = 'admin';
         }
+        $payload['permissions'] = Access::permissions($user);
         return $payload;
     }
 

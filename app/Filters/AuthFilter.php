@@ -14,15 +14,25 @@ use CodeIgniter\HTTP\ResponseInterface;
  * Usage: ['filter' => 'auth']           — any logged-in user (cookie session or mobile bearer token)
  *        ['filter' => 'auth:admin']     — admin only
  *        ['filter' => 'auth:employee']  — employee accounts only (mobile app)
- *        ['filter' => 'auth:employee,leaves.approve'] — employee accounts holding that permission (see Access)
+ *        ['filter' => 'auth:mobile,leaves.approve'] — an employee or the admin, holding that permission (see Access)
+ *
+ * An admin signed in on the mobile app may only use /api/mobile routes, so a lost phone
+ * cannot reach backup, restore or reset.
  */
 class AuthFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
+        $bearer = str_starts_with($request->getHeaderLine('Authorization'), 'Bearer ');
         $user = $this->resolveUser($request);
         if (! $user) {
             return service('response')->setStatusCode(401)->setJSON(['error' => 'Not logged in']);
+        }
+        if ($bearer && $user['role'] === 'admin' && ! str_contains('/' . trim($request->getUri()->getPath(), '/') . '/', '/api/mobile/')) {
+            return service('response')->setStatusCode(403)->setJSON(['error' => 'Use the web app for this.', 'code' => 'WEB_ONLY']);
+        }
+        if ($arguments !== null && in_array('mobile', $arguments, true) && ! in_array($user['role'], ['employee', 'admin'], true)) {
+            return service('response')->setStatusCode(403)->setJSON(['error' => 'Not allowed']);
         }
         if ($arguments !== null && in_array('admin', $arguments, true) && $user['role'] !== 'admin') {
             return service('response')->setStatusCode(403)->setJSON(['error' => 'Admin access required']);

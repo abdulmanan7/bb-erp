@@ -291,7 +291,8 @@ Each notification is created once per event, so the app does not receive duplica
 | 403 | `PERMISSION_DENIED` | The login does not hold the required permission. Show `error`. |
 | 403 | `SELF_REVIEW` | Approvers cannot review their own leave. |
 | 409 | `LEAVE_NOT_PENDING` | Someone already reviewed this request. Reload it. |
-| 403 | (none) | Wrong role (admin account). Not expected for employees. |
+| 403 | `WEB_ONLY` | An admin token was used outside `/api/mobile/`. |
+| 403 | (none) | Wrong role, such as the admin calling an employee-only endpoint. Hide that screen. |
 | 404 | `PROJECT_NOT_FOUND`, `SESSION_NOT_FOUND` | Refresh local state. |
 | 409 | `ALREADY_CHECKED_IN` | Refresh status and show "already checked in". |
 | 409 | `NO_ACTIVE_SESSION` | Refresh status. Treat as already checked out. |
@@ -405,7 +406,11 @@ An admin sets these under Employees → Enable System Login. `user.permissions` 
 |---|---|---|
 | `leaves.approve` | Review leave requests | Granted per employee, and every CEO |
 | `announcements.send` | Send announcements and notifications | Granted per employee, and every CEO |
-| `executive.view` | Company financial summary | CEO only. It cannot be granted separately. |
+| `team.view` | Team attendance status for a day | Granted per employee, and every CEO |
+| `executive.view` | Company financial summary | CEO and admin. It cannot be granted separately. |
+| `vouchers.manage` | View and record vouchers | Admin only |
+
+The admin web login can also sign in to the app. It holds every permission above. Its `user` has `role: "admin"`, `mobileRole: "admin"` and an empty `id`, because it has no employee record. The employee endpoints (attendance, leave, spending, profile, inbox, push tokens, config) return 403 for it, and it gets no push notifications. Its bearer token only works under `/api/mobile/`. Any other path returns `403 WEB_ONLY`.
 
 Existing databases need `migrate_mobile_roles.sql` before this code is deployed.
 
@@ -431,3 +436,22 @@ Approvers are notified when an employee submits a request.
 - `GET /mobile/executive/heads/{id}?from=&to=` returns one head with its sub-heads and latest 50 vouchers.
 
 Cash figures follow the admin dashboard: receipt vouchers are cash in, payment vouchers are cash out, by voucher date. `outstanding` is always the position now, whatever dates are selected.
+
+### Team status (`team.view`)
+
+- `GET /mobile/team?date=YYYY-MM-DD` (default: today). Returns `date`, `counts` (`checkedIn`, `onSite`, `checkedOut`, `onLeave`, `notCheckedIn`, `total`) and `employees`. Each row has `id`, `name`, `designation`, `status` and, when present, `leave`, `session` (`projectName`, `checkInAt`, `checkOutAt`, `durationSeconds`, `lateMinutes`, `isLate`, `onSite`, `lastSeenAt`, `tracking`) and `exceptions`. No coordinates are returned. The CEO is not listed.
+
+### Sent updates (`announcements.send`)
+
+- `GET /mobile/updates/announcements?status=draft|published` (paginated). Each item has `recipientCount` and `readCount`.
+- `GET /mobile/updates/notifications` (paginated). One item per notification sent, with `recipientCount` and `readCount`.
+
+### Vouchers (`vouchers.manage`)
+
+- `GET /mobile/vouchers?type=Payment|Receipt&headId=&from=&to=&q=` (paginated, newest first). `q` searches the voucher number, party, description and head name.
+- `GET /mobile/vouchers/heads` returns `currency` and `heads`. Each head has `voucherType` (an expense head records a Payment, an income head a Receipt) and `subHeads`.
+- `GET /mobile/vouchers/{id}` and `GET /mobile/vouchers/{id}/attachment`.
+- `POST /mobile/vouchers` with `{ "headId", "subHeadId", "date", "amount", "party", "description", "attachment": { "name", "data" } }`. `attachment` is optional and `data` is base64 (JPG, PNG, GIF, WEBP or PDF, up to 5 MB). Do not retry automatically: a repeated POST records the money twice.
+
+Vouchers can only be changed or deleted on the web.
+

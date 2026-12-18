@@ -4,7 +4,8 @@ namespace App\Libraries;
 
 /**
  * Mobile roles and permissions. An admin grants these on the employee's login.
- * The CEO role holds every permission, including the executive summary that cannot be granted separately.
+ * The CEO role holds every assignable permission plus the executive summary.
+ * The admin account holds every permission, including voucher management, which nobody else can hold.
  */
 final class Access
 {
@@ -13,12 +14,16 @@ final class Access
 
     public const LEAVES_APPROVE = 'leaves.approve';
     public const ANNOUNCEMENTS_SEND = 'announcements.send';
+    public const TEAM_VIEW = 'team.view';
     public const EXECUTIVE_VIEW = 'executive.view';
+    public const VOUCHERS_MANAGE = 'vouchers.manage';
 
     /** Permissions an admin can grant individually. */
-    public const ASSIGNABLE = [self::LEAVES_APPROVE, self::ANNOUNCEMENTS_SEND];
+    public const ASSIGNABLE = [self::LEAVES_APPROVE, self::ANNOUNCEMENTS_SEND, self::TEAM_VIEW];
 
-    public const ALL = [...self::ASSIGNABLE, self::EXECUTIVE_VIEW];
+    public const CEO = [...self::ASSIGNABLE, self::EXECUTIVE_VIEW];
+
+    public const ALL = [...self::CEO, self::VOUCHERS_MANAGE];
 
     public static function role(mixed $value): string
     {
@@ -40,6 +45,9 @@ final class Access
     /** @return list<string> everything this user may do */
     public static function permissions(array $user): array
     {
-        return self::role($user['mobile_role'] ?? null) === self::ROLE_CEO ? self::ALL : self::granted($user);
+        if (($user['type'] ?? '') === 'admin') {
+            return self::ALL;
+        }
+        return self::role($user['mobile_role'] ?? null) === self::ROLE_CEO ? self::CEO : self::granted($user);
     }
 }

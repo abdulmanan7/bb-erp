@@ -31,7 +31,7 @@ class MobileSessionModel extends Model
         $this->insert([
             'id'           => $id,
             'user_id'      => $user['id'],
-            'employee_id'  => $user['employee_id'],
+            'employee_id'  => $user['employee_id'] ?? '',
             'device_id'    => $device['deviceId'],
             'device_name'  => $device['deviceName'],
             'platform'     => $device['platform'],
@@ -110,7 +110,7 @@ class MobileSessionModel extends Model
     private function activeUser(string $userId): ?array
     {
         $user = (new UserModel())->find($userId);
-        return $user && $user['type'] === 'staff' ? $user : null;
+        return $user && in_array($user['type'], ['staff', 'admin'], true) ? $user : null;
     }
 
     private function isStale(?string $lastUsedAt, string $now): bool

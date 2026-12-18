@@ -102,15 +102,24 @@ $routes->group('api', static function (RouteCollection $routes) {
         $routes->get('announcements', 'Api\Mobile\Announcements::index', ['filter' => 'auth:employee']);
         $routes->get('announcements/(:segment)', 'Api\Mobile\Announcements::show/$1', ['filter' => 'auth:employee']);
 
-        // Permission-based features, granted per login by an admin (see App\Libraries\Access)
-        $routes->get('approvals/leaves', 'Api\Leaves::index', ['filter' => 'auth:employee,leaves.approve']);
-        $routes->get('approvals/leaves/(:segment)', 'Api\Leaves::show/$1', ['filter' => 'auth:employee,leaves.approve']);
-        $routes->post('approvals/leaves/(:segment)/review', 'Api\Leaves::review/$1', ['filter' => 'auth:employee,leaves.approve']);
-        $routes->get('recipients', 'Api\Announcements::recipients', ['filter' => 'auth:employee,announcements.send']);
-        $routes->post('announcements', 'Api\Announcements::create', ['filter' => 'auth:employee,announcements.send']);
-        $routes->post('notifications', 'Api\Announcements::notify', ['filter' => 'auth:employee,announcements.send']);
-        $routes->get('executive/summary', 'Api\Mobile\Executive::summary', ['filter' => 'auth:employee,executive.view']);
-        $routes->get('executive/heads/(:segment)', 'Api\Mobile\Executive::head/$1', ['filter' => 'auth:employee,executive.view']);
+        // Permission-based features, granted per login by an admin (see App\Libraries\Access).
+        // The admin account holds every permission and may sign in to the app for these alone.
+        $routes->get('approvals/leaves', 'Api\Leaves::index', ['filter' => 'auth:mobile,leaves.approve']);
+        $routes->get('approvals/leaves/(:segment)', 'Api\Leaves::show/$1', ['filter' => 'auth:mobile,leaves.approve']);
+        $routes->post('approvals/leaves/(:segment)/review', 'Api\Leaves::review/$1', ['filter' => 'auth:mobile,leaves.approve']);
+        $routes->get('recipients', 'Api\Announcements::recipients', ['filter' => 'auth:mobile,announcements.send']);
+        $routes->post('announcements', 'Api\Announcements::create', ['filter' => 'auth:mobile,announcements.send']);
+        $routes->post('notifications', 'Api\Announcements::notify', ['filter' => 'auth:mobile,announcements.send']);
+        $routes->get('updates/announcements', 'Api\Mobile\Updates::announcements', ['filter' => 'auth:mobile,announcements.send']);
+        $routes->get('updates/notifications', 'Api\Mobile\Updates::notifications', ['filter' => 'auth:mobile,announcements.send']);
+        $routes->get('team', 'Api\Mobile\Team::index', ['filter' => 'auth:mobile,team.view']);
+        $routes->get('executive/summary', 'Api\Mobile\Executive::summary', ['filter' => 'auth:mobile,executive.view']);
+        $routes->get('executive/heads/(:segment)', 'Api\Mobile\Executive::head/$1', ['filter' => 'auth:mobile,executive.view']);
+        $routes->get('vouchers', 'Api\Mobile\Vouchers::index', ['filter' => 'auth:mobile,vouchers.manage']);
+        $routes->post('vouchers', 'Api\Vouchers::create', ['filter' => 'auth:mobile,vouchers.manage']);
+        $routes->get('vouchers/heads', 'Api\Mobile\Vouchers::heads', ['filter' => 'auth:mobile,vouchers.manage']);
+        $routes->get('vouchers/(:segment)/attachment', 'Api\Vouchers::attachment/$1', ['filter' => 'auth:mobile,vouchers.manage']);
+        $routes->get('vouchers/(:segment)', 'Api\Mobile\Vouchers::show/$1', ['filter' => 'auth:mobile,vouchers.manage']);
 
         $routes->get('notifications', 'Api\Mobile\Notifications::index', ['filter' => 'auth:employee']);
         $routes->get('notifications/(:segment)', 'Api\Mobile\Notifications::show/$1', ['filter' => 'auth:employee']);
