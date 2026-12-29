@@ -9,6 +9,9 @@ use DateTimeZone;
 /** Builds per-day and per-month on-site totals from attendance sessions and their location trail. */
 final class AttendanceReport
 {
+    /** On-site time may fall short of the shift by this much before a day counts as short (seconds). */
+    private const SHORT_DAY_TOLERANCE_SECONDS = 900;
+
     /** @return array{from: string, to: string} */
     public static function monthRange(string $month): array
     {
@@ -124,9 +127,10 @@ final class AttendanceReport
         return array_values($byDate);
     }
 
-    public static function summary(array $days): array
+    public static function summary(array $days, ?float $shiftHours = null): array
     {
         $seconds = array_sum(array_column($days, 'totalSeconds'));
+        $expected = $shiftHours === null ? null : (int) round($shiftHours * 3600);
         return [
             'daysPresent'        => count($days),
             'sessions'           => array_sum(array_column($days, 'sessions')),
@@ -135,6 +139,12 @@ final class AttendanceReport
             'daysWithExceptions' => count(array_filter($days, fn ($day) => $day['exceptions'] !== [])),
             'daysLate'           => count(array_filter($days, fn ($day) => $day['isLate'])),
             'openSessions'       => array_sum(array_column($days, 'openSessions')),
+            'expectedSeconds'    => $expected,
+            'daysShort'          => $expected === null ? 0 : count(array_filter(
+                $days,
+                fn ($day) => $day['openSessions'] === 0
+                    && $day['totalSeconds'] + self::SHORT_DAY_TOLERANCE_SECONDS < $expected
+            )),
         ];
     }
 }

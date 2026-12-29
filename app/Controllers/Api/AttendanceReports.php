@@ -28,7 +28,7 @@ class AttendanceReports extends BaseApiController
             'month'    => $range['month'],
             'timezone' => $timezone,
             'days'     => $allDays,
-            'summary'  => AttendanceReport::summary($days) + ['daysAbsent' => count($allDays) - count($days)],
+            'summary'  => AttendanceReport::summary($days, (float) $employee['shift_hours']) + ['daysAbsent' => count($allDays) - count($days)],
         ]);
     }
 
@@ -49,7 +49,8 @@ class AttendanceReports extends BaseApiController
                 'employeeId'  => $employee['id'],
                 'name'        => $employee['name'],
                 'designation' => $employee['designation'],
-            ] + AttendanceReport::summary($days);
+                'shiftHours'  => (float) $employee['shift_hours'],
+            ] + AttendanceReport::summary($days, (float) $employee['shift_hours']);
         }, $employees);
 
         return $this->json([
