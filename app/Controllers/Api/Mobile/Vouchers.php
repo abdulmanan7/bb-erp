@@ -8,7 +8,7 @@ use App\Models\SettingModel;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\HTTP\ResponseInterface;
 
-/** Voucher list, detail and the heads to post to, for the admin. Creating uses Api\Vouchers::create. */
+/** Voucher list, detail and the heads to post to, for the admin and CEO. Creating uses Api\Vouchers::create. */
 class Vouchers extends BaseApiController
 {
     public function index(): ResponseInterface

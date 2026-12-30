@@ -2,10 +2,12 @@
 
 namespace App\Libraries;
 
+use App\Models\UserModel;
+
 /**
  * Mobile roles and permissions. An admin grants these on the employee's login.
- * The CEO role holds every assignable permission plus the executive summary.
- * The admin account holds every permission, including voucher management, which nobody else can hold.
+ * The CEO role and the admin account hold every permission, including the executive
+ * summary and voucher management, which cannot be granted to anyone else.
  */
 final class Access
 {
@@ -21,9 +23,9 @@ final class Access
     /** Permissions an admin can grant individually. */
     public const ASSIGNABLE = [self::LEAVES_APPROVE, self::ANNOUNCEMENTS_SEND, self::TEAM_VIEW];
 
-    public const CEO = [...self::ASSIGNABLE, self::EXECUTIVE_VIEW];
+    public const CEO = [...self::ASSIGNABLE, self::EXECUTIVE_VIEW, self::VOUCHERS_MANAGE];
 
-    public const ALL = [...self::CEO, self::VOUCHERS_MANAGE];
+    public const ALL = self::CEO;
 
     public static function role(mixed $value): string
     {
@@ -49,5 +51,11 @@ final class Access
             return self::ALL;
         }
         return self::role($user['mobile_role'] ?? null) === self::ROLE_CEO ? self::CEO : self::granted($user);
+    }
+
+    /** Checks the signed-in user against the database, so a changed role applies at once. */
+    public static function allows(array $sessionUser, string $permission): bool
+    {
+        return in_array($permission, self::permissions((new UserModel())->find($sessionUser['uid'] ?? '') ?? []), true);
     }
 }

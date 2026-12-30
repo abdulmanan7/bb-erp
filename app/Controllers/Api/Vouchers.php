@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Api;
 
+use App\Libraries\Access;
 use App\Libraries\Attachments;
 use App\Libraries\HeadAccess;
 use App\Models\PaymentModel;
@@ -23,7 +24,7 @@ class Vouchers extends BaseApiController
             }
         }
         $src = $payment ?? $b;
-        $head = HeadAccess::resolve($user, (string) ($src['headId'] ?? ''), (string) ($src['subHeadId'] ?? ''));
+        $head = HeadAccess::resolve($user, (string) ($src['headId'] ?? ''), (string) ($src['subHeadId'] ?? ''), Access::allows($user, Access::VOUCHERS_MANAGE));
         if (is_string($head)) {
             return $this->fail($head);
         }
@@ -163,7 +164,7 @@ class Vouchers extends BaseApiController
             return $this->fail('Attachment not found.', 404);
         }
         $user = $this->user();
-        if ($user['role'] !== 'admin' && $v['created_by'] !== $user['name']) {
+        if ($user['role'] !== 'admin' && $v['created_by'] !== $user['name'] && ! Access::allows($user, Access::VOUCHERS_MANAGE)) {
             return $this->fail('Access denied.', 403);
         }
 

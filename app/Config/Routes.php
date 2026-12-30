@@ -113,6 +113,7 @@ $routes->group('api', static function (RouteCollection $routes) {
         $routes->get('updates/announcements', 'Api\Mobile\Updates::announcements', ['filter' => 'auth:mobile,announcements.send']);
         $routes->get('updates/notifications', 'Api\Mobile\Updates::notifications', ['filter' => 'auth:mobile,announcements.send']);
         $routes->get('team', 'Api\Mobile\Team::index', ['filter' => 'auth:mobile,team.view']);
+        $routes->get('team/(:segment)/attendance', 'Api\Mobile\Team::attendance/$1', ['filter' => 'auth:mobile,team.view']);
         $routes->get('executive/summary', 'Api\Mobile\Executive::summary', ['filter' => 'auth:mobile,executive.view']);
         $routes->get('executive/heads/(:segment)', 'Api\Mobile\Executive::head/$1', ['filter' => 'auth:mobile,executive.view']);
         $routes->get('vouchers', 'Api\Mobile\Vouchers::index', ['filter' => 'auth:mobile,vouchers.manage']);

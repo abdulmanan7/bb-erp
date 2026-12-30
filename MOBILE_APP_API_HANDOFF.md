@@ -408,7 +408,7 @@ An admin sets these under Employees → Enable System Login. `user.permissions` 
 | `announcements.send` | Send announcements and notifications | Granted per employee, and every CEO |
 | `team.view` | Team attendance status for a day | Granted per employee, and every CEO |
 | `executive.view` | Company financial summary | CEO and admin. It cannot be granted separately. |
-| `vouchers.manage` | View and record vouchers | Admin only |
+| `vouchers.manage` | View and record vouchers, on any account head | CEO and admin. It cannot be granted separately. |
 
 The admin web login can also sign in to the app. It holds every permission above. Its `user` has `role: "admin"`, `mobileRole: "admin"` and an empty `id`, because it has no employee record. The employee endpoints (attendance, leave, spending, profile, inbox, push tokens, config) return 403 for it, and it gets no push notifications. Its bearer token only works under `/api/mobile/`. Any other path returns `403 WEB_ONLY`.
 
@@ -440,6 +440,7 @@ Cash figures follow the admin dashboard: receipt vouchers are cash in, payment v
 ### Team status (`team.view`)
 
 - `GET /mobile/team?date=YYYY-MM-DD` (default: today). Returns `date`, `counts` (`checkedIn`, `onSite`, `checkedOut`, `onLeave`, `notCheckedIn`, `total`) and `employees`. Each row has `id`, `name`, `designation`, `status` and, when present, `leave`, `session` (`projectName`, `checkInAt`, `checkOutAt`, `durationSeconds`, `lateMinutes`, `isLate`, `onSite`, `lastSeenAt`, `tracking`) and `exceptions`. No coordinates are returned. The CEO is not listed.
+- `GET /mobile/team/{employeeId}/attendance?month=YYYY-MM` (default: this month). Returns `employee`, `month`, `timezone`, `summary` (`daysPresent`, `daysAbsent`, `daysOnLeave`, `daysLate`, `daysShort`, `totalSeconds`, …) and `days`, newest first and never past today. Each day has `status` (`present`, `on_leave`, `absent`, or `pending` for today before check-in), `projects`, `firstCheckIn`, `lastCheckOut`, `totalSeconds`, `lateMinutes`, `isLate`, `openSessions`, `leaveType` and `exceptions`. The web report counts leave days as absent; this one does not. Returns 404 for an unknown employee or the CEO.
 
 ### Sent updates (`announcements.send`)
 
