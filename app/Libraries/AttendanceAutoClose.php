@@ -3,9 +3,11 @@
 namespace App\Libraries;
 
 use App\Models\AttendanceSessionModel;
+use Config\Attendance;
 
 /**
- * Closes open sessions once their employee's shift length has elapsed. The check-out time is the shift end,
+ * Closes open sessions once their employee's shift length plus the silence allowance has elapsed, which leaves
+ * time to check out after the shift. The check-out time is the shift end,
  * the last known position is kept, and the session is flagged AUTO_CLOSED for admin review.
  */
 final class AttendanceAutoClose
@@ -20,9 +22,10 @@ final class AttendanceAutoClose
 
         $sessions = new AttendanceSessionModel();
         $closed = 0;
+        $allowance = config(Attendance::class)->silenceAllowanceSeconds;
         foreach ($rows as $row) {
             $shiftEnd = Clock::timestamp($row['check_in_at']) + (int) round(($row['employee_shift_hours'] ?? 8) * 3600);
-            if (time() < $shiftEnd) {
+            if (time() < $shiftEnd + $allowance) {
                 continue;
             }
             $now = Clock::now();

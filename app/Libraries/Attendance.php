@@ -74,8 +74,8 @@ final class Attendance
             throw new AttendanceException('Mock or simulated locations are not allowed.', 'MOCKED_LOCATION');
         }
         $distance = $this->distance($project, $fix);
-        if ($distance > $project['radius_m']) {
-            throw new AttendanceException('You are currently outside the allowed attendance area for this project. Please move within the project location and try again.', 'OUTSIDE_BOUNDARY');
+        if (! $this->isInside($project, $fix, $distance)) {
+            throw new AttendanceException($this->outsideMessage($project, $fix, $distance), 'OUTSIDE_BOUNDARY');
         }
 
         $now = Clock::now();
@@ -135,7 +135,7 @@ final class Attendance
             $exceptions[] = self::EXC_MISSING;
         } else {
             $distance = $project ? $this->distance($project, $fix) : null;
-            if ($distance !== null && $distance > $project['radius_m']) {
+            if ($distance !== null && ! $this->isInside($project, $fix, $distance)) {
                 $exceptions[] = self::EXC_OUTSIDE;
             }
             if ($fix['accuracy'] > $this->config->maxAccuracyMeters) {
@@ -152,7 +152,7 @@ final class Attendance
                 'check_out_lng'        => $fix['longitude'],
                 'check_out_accuracy'   => $fix['accuracy'],
                 'check_out_distance_m' => $distance === null ? null : round($distance, 2),
-                'check_out_inside'     => $distance === null ? null : (int) ($distance <= $project['radius_m']),
+                'check_out_inside'     => $distance === null ? null : (int) $this->isInside($project, $fix, $distance),
             ] + $this->lastLocation($fix, $project, $distance, $now);
         }
 
@@ -189,6 +189,10 @@ final class Attendance
         $now = Clock::now();
         $windowStart = Clock::timestamp($session['check_in_at']) - self::WINDOW_TOLERANCE_SECONDS;
         $windowEnd = Clock::timestamp($session['check_out_at'] ?? $now) + self::WINDOW_TOLERANCE_SECONDS;
+        if (str_contains((string) $session['exceptions'], 'AUTO_CLOSED')) {
+            // The session was still open for the allowance, so points queued offline then are genuine.
+            $windowEnd += $this->config->silenceAllowanceSeconds;
+        }
 
         $candidates = [];
         $rejected = [];
@@ -220,7 +224,7 @@ final class Attendance
                 'longitude'       => $fix['longitude'],
                 'accuracy'        => $fix['accuracy'],
                 'distance_m'      => round($distance, 2),
-                'inside_boundary' => (int) ($project && $distance <= $project['radius_m']),
+                'inside_boundary' => (int) ($project && $this->isInside($project, $fix, $distance)),
                 'is_mocked'       => (int) $fix['mocked'],
                 'captured_at'     => $fix['capturedAt'],
                 'received_at'     => $now,
@@ -249,8 +253,12 @@ final class Attendance
         $wasInside = (bool) $session['last_inside'];
         foreach ($rows as $row) {
             $isInside = (bool) $row['inside_boundary'];
+            // A rough reading cannot show that someone left the site.
+            if (! $isInside && $row['accuracy'] > $this->config->maxAccuracyMeters) {
+                continue;
+            }
             if ($wasInside && ! $isInside) {
-                $cacheKey = "attendance_exit_alert:{$session['id']}";
+                $cacheKey = "attendance_exit_alert_{$session['id']}";
                 if (! cache()->get($cacheKey)) {
                     $this->notifier->notify(
                         [$session['employee_id']],
@@ -341,6 +349,27 @@ final class Attendance
         return Geo::distanceMeters((float) $project['latitude'], (float) $project['longitude'], $fix['latitude'], $fix['longitude']);
     }
 
+    /**
+     * A GPS reading is a circle, not a point: the phone is somewhere within `accuracy` metres of it. Only
+     * readings whose whole circle lies beyond the project area count as outside. The allowance is capped so
+     * a very rough reading cannot stretch the area.
+     */
+    private function isInside(array $project, array $fix, float $distance): bool
+    {
+        return $distance - min($fix['accuracy'], $this->config->maxAccuracyMeters) <= (float) $project['radius_m'];
+    }
+
+    private function outsideMessage(array $project, array $fix, float $distance): string
+    {
+        return sprintf(
+            'Your phone shows you about %s m from the centre of %s (GPS accuracy %d m). Check-in is allowed within %d m. If you are at the site, wait a moment and retry, or ask the office to check the site location.',
+            number_format($distance),
+            $project['name'],
+            (int) ceil($fix['accuracy']),
+            $project['radius_m'],
+        );
+    }
+
     private function isStale(array $fix): bool
     {
         return Clock::timestamp(Clock::now()) - Clock::timestamp($fix['capturedAt']) > $this->config->maxLocationAgeSeconds;
@@ -359,7 +388,7 @@ final class Attendance
             'last_lat'         => $fix['latitude'],
             'last_lng'         => $fix['longitude'],
             'last_distance_m'  => $distance === null ? null : round($distance, 2),
-            'last_inside'      => $project && $distance !== null ? (int) ($distance <= $project['radius_m']) : null,
+            'last_inside'      => $project && $distance !== null ? (int) $this->isInside($project, $fix, $distance) : null,
             'last_delayed'     => (int) $this->isDelayed($fix, $now),
         ];
     }

@@ -165,10 +165,10 @@ Project coordinates and radius are deliberately not returned. The geofence is en
 - `isLate` is `true` only when the check-in is beyond the 10-minute grace period. Show "Late by 1h 00m" when `isLate` is true.
 - Lateness is set at check-in and does not change later.
 
-- `durationSeconds` is **on-site time**: time spent inside the project boundary, from location points. It is recalculated as location batches arrive, so it is not a live timer. Label it "On site", not "Elapsed".
+- `durationSeconds` is **on-site time**: time spent inside the project boundary, from location points. When the phone goes quiet after a point on site, up to one hour of that silence still counts (`silenceAllowanceSeconds` in `app/Config/Attendance.php`); silence between two points on site counts in full. It is recalculated as location batches arrive, so it is not a live timer. Label it "On site", not "Elapsed".
 - `checkOut` is `null` while the session is active.
 - `exceptions` values: `OUTSIDE_BOUNDARY`, `POOR_ACCURACY`, `STALE_LOCATION`, `LOCATION_MISSING`, `MOCKED_LOCATION`, `AUTO_CLOSED`. Show them as "Attendance exceptions" in history detail.
-- **Auto-close:** each employee has a shift length (set by admin, default 8 hours). If a session is still open when the shift length has passed, the server closes it at the shift end and sets `AUTO_CLOSED`. The app must not assume an active session stays active. Always refresh status when the app is opened.
+- **Auto-close:** each employee has a shift length (set by admin, default 8 hours). If a session is still open one hour after the shift length has passed, the server closes it with the shift end as check-out time and sets `AUTO_CLOSED`. Until then the employee can still check out. The app must not assume an active session stays active. Always refresh status when the app is opened.
 - Coordinates are not returned to the employee.
 
 ### Location tracking upload (offline queue)
@@ -297,7 +297,7 @@ Each notification is created once per event, so the app does not receive duplica
 | 409 | `ALREADY_CHECKED_IN` | Refresh status and show "already checked in". |
 | 409 | `NO_ACTIVE_SESSION` | Refresh status. Treat as already checked out. |
 | 409 | `LEAVE_OVERLAP`, `LEAVE_NOT_CANCELLABLE`, `ALREADY_PUBLISHED` | Show `error`. |
-| 422 | `OUTSIDE_BOUNDARY` | "You are currently outside the allowed attendance area for this project. Please move within the project location and try again." |
+| 422 | `OUTSIDE_BOUNDARY` | Gives the measured distance, GPS accuracy and allowed radius; show the server message as is. The reported `accuracy` (up to 50 m) is allowed on top of the radius. |
 | 422 | `LOCATION_REQUIRED` | "We couldn't verify your current location. Please enable location services and try again." |
 | 422 | `LOCATION_STALE` | Refresh the GPS fix and retry. |
 | 422 | `POOR_ACCURACY` | "GPS accuracy is too low. Move to an open area and try again." |
@@ -434,6 +434,7 @@ Approvers are notified when an employee submits a request.
 
 - `GET /mobile/executive/summary?from=YYYY-MM-DD&to=YYYY-MM-DD` (default: this month so far). Returns `cash` and `previous` (the comparison period), `overallBalance`, every account head in `heads`, a six-month `trend`, `outstanding`, `largestPayments` and today's `team` counts.
 - `GET /mobile/executive/heads/{id}?from=&to=` returns one head with its sub-heads and latest 50 vouchers.
+- `GET /mobile/executive/outstanding/{kind}` returns the entries behind one `outstanding` figure; `kind` is `receivable`, `payable`, `salaries` or `advances`. The items' `balance` values add up to `total`, which matches the summary. A negative `advances` balance is owed to the employee.
 
 Cash figures follow the admin dashboard: receipt vouchers are cash in, payment vouchers are cash out, by voucher date. `outstanding` is always the position now, whatever dates are selected.
 

@@ -197,6 +197,91 @@ final class ExecutiveSummary
         ];
     }
 
+    /** The entries behind one "outstanding" figure. Their balances add up to that figure. Null for an unknown kind. */
+    public function outstandingDetail(string $kind): ?array
+    {
+        $items = match ($kind) {
+            'receivable' => $this->openPayments('Receipt'),
+            'payable'    => $this->openPayments('Payment'),
+            'salaries'   => $this->unpaidSalaries(),
+            'advances'   => $this->staffAdvances(),
+            default      => null,
+        };
+        return $items === null ? null : [
+            'currency' => $this->currency(),
+            'kind'     => $kind,
+            'total'    => round(array_sum(array_column($items, 'balance')), 2),
+            'items'    => $items,
+        ];
+    }
+
+    /** Payments not yet fully covered by vouchers, largest balance first. */
+    private function openPayments(string $type): array
+    {
+        $rows = $this->db()->table('payments p')
+            ->select('p.id, p.p_date, p.total, p.description, MAX(h.name) AS head_name, MAX(s.name) AS sub_head_name, COALESCE(SUM(v.amount), 0) AS paid', false)
+            ->join('vouchers v', 'v.payment_id = p.id', 'left')
+            ->join('heads h', 'h.id = p.head_id', 'left')
+            ->join('sub_heads s', 's.id = p.sub_head_id', 'left')
+            ->where('p.type', $type)
+            ->groupBy('p.id, p.p_date, p.total, p.description')
+            ->having('p.total > paid', null, false)
+            ->orderBy('p.total - paid', 'DESC', false)->orderBy('p.p_date', 'ASC')
+            ->get()->getResultArray();
+
+        return array_map(fn ($r) => [
+            'id'          => $r['id'],
+            'date'        => $r['p_date'],
+            'headName'    => $r['head_name'] ?? '',
+            'subHeadName' => $r['sub_head_name'] ?? '',
+            'description' => $r['description'] ?? '',
+            'total'       => (float) $r['total'],
+            'paid'        => (float) $r['paid'],
+            'balance'     => round($r['total'] - $r['paid'], 2),
+        ], $rows);
+    }
+
+    /** Pending salary slips, oldest month first. */
+    private function unpaidSalaries(): array
+    {
+        $rows = $this->db()->table('salary_slips')
+            ->select('id, employee_name, designation, sal_month, sal_year, total')
+            ->where('status', 'pending')
+            ->orderBy('sal_year, sal_month, employee_name')
+            ->get()->getResultArray();
+
+        return array_map(fn ($r) => [
+            'id'          => $r['id'],
+            'name'        => $r['employee_name'],
+            'designation' => $r['designation'],
+            'month'       => sprintf('%04d-%02d', $r['sal_year'], $r['sal_month']),
+            'balance'     => (float) $r['total'],
+        ], $rows);
+    }
+
+    /** Advances less spending per employee, leaving out settled ones. A negative balance is owed to the employee. */
+    private function staffAdvances(): array
+    {
+        $rows = $this->db()->table('spendings s')
+            ->select("s.employee_id, MAX(e.name) AS name, MAX(e.designation) AS designation,
+                SUM(CASE WHEN s.kind = 'advance' THEN s.amount ELSE 0 END) AS given,
+                SUM(CASE WHEN s.kind = 'advance' THEN 0 ELSE s.amount END) AS spent", false)
+            ->join('employees e', 'e.id = s.employee_id', 'left')
+            ->groupBy('s.employee_id')
+            ->having('given <> spent', null, false)
+            ->orderBy('given - spent', 'DESC', false)
+            ->get()->getResultArray();
+
+        return array_map(fn ($r) => [
+            'id'          => $r['employee_id'],
+            'name'        => $r['name'] ?? 'Former employee',
+            'designation' => $r['designation'] ?? '',
+            'given'       => (float) $r['given'],
+            'spent'       => (float) $r['spent'],
+            'balance'     => round($r['given'] - $r['spent'], 2),
+        ], $rows);
+    }
+
     private function vouchers(array $where, string $from, string $to, string $orderBy, int $limit): array
     {
         $rows = $this->db()->table('vouchers v')

@@ -27,6 +27,13 @@ class Attendance extends BaseConfig
     /** A silence longer than this inside a session is reported as an interruption (seconds). */
     public int $gapThresholdSeconds = 600;
 
+    /**
+     * Margin for a phone that goes quiet (flat battery, no internet, tracking stopped by the phone). After the
+     * last point on site, up to this much silence still counts as on-site time. Sessions also stay open this
+     * long after the shift ends, so an employee can still check out (seconds).
+     */
+    public int $silenceAllowanceSeconds = 3600;
+
     /** Check-ins up to this many minutes after a project's start time are on time. */
     public int $lateGraceMinutes = 10;
 

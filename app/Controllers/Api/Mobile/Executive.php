@@ -27,6 +27,13 @@ class Executive extends BaseApiController
         return $detail ? $this->json($detail) : $this->fail('Account head not found.', 404);
     }
 
+    /** What makes up one "outstanding" figure: receivable, payable, salaries or advances. */
+    public function outstanding(string $kind): ResponseInterface
+    {
+        $detail = (new ExecutiveSummary())->outstandingDetail($kind);
+        return $detail ? $this->json($detail) : $this->fail('Breakdown not found.', 404);
+    }
+
     /** @return array{0: string, 1: string}|null the requested range (default: this month so far), or null when reversed */
     private function range(): ?array
     {

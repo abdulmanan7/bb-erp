@@ -3,6 +3,7 @@
 namespace App\Libraries;
 
 use App\Models\AttendanceSessionModel;
+use Config\Attendance;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -32,34 +33,78 @@ final class AttendanceReport
 
     /**
      * Seconds on site. Time between two consecutive points counts when both ends are inside the boundary,
-     * however long the gap, so weak internet or a dead battery does not zero the day. Time after the last
-     * recorded point is not counted, and an auto-closed session has no check-out endpoint. A manual check-out
-     * counts from the last point when it is inside. An open session stops at check-in plus the shift length.
+     * however long the gap, so weak internet or a dead battery does not zero the day. When the phone goes
+     * quiet after an inside point and is next seen outside, or not at all, the silence counts up to the
+     * configured allowance. An open session stops at check-in plus the shift length, and an auto-closed one
+     * at its check-out time.
      */
     public static function onSiteSeconds(array $row, array $points): int
     {
-        $autoClosed = str_contains((string) $row['exceptions'], 'AUTO_CLOSED');
+        $allowance = config(Attendance::class)->silenceAllowanceSeconds;
+        $radius = isset($row['project_radius_m']) ? (float) $row['project_radius_m'] : null;
         $timeline = [[Clock::timestamp($row['check_in_at']), (bool) $row['check_in_inside']]];
         foreach ($points as $point) {
-            $timeline[] = [Clock::timestamp($point['captured_at']), (bool) $point['inside_boundary']];
+            $inside = self::wasInside($point['inside_boundary'], $point['distance_m'], $point['accuracy'], $radius);
+            if ($inside !== null) {
+                $timeline[] = [Clock::timestamp($point['captured_at']), $inside];
+            }
         }
-        if ($row['check_out_at'] !== null && ! $autoClosed) {
-            $timeline[] = [Clock::timestamp($row['check_out_at']), (bool) $row['check_out_inside']];
+
+        $checkOut = $row['check_out_at'] === null ? null : Clock::timestamp($row['check_out_at']);
+        $autoClosed = str_contains((string) $row['exceptions'], 'AUTO_CLOSED');
+        if ($checkOut !== null && ! $autoClosed) {
+            $inside = self::wasInside($row['check_out_inside'], $row['check_out_distance_m'], $row['check_out_accuracy'], $radius);
+            if ($inside !== null) {
+                $timeline[] = [$checkOut, $inside];
+            }
         }
         usort($timeline, fn ($a, $b) => $a[0] <=> $b[0]);
 
-        $deadline = $row['status'] === 'active'
-            ? Clock::timestamp($row['check_in_at']) + (int) round(($row['employee_shift_hours'] ?? 8) * 3600)
-            : null;
+        $deadline = match (true) {
+            $row['status'] === 'active' => Clock::timestamp($row['check_in_at']) + (int) round(($row['employee_shift_hours'] ?? 8) * 3600),
+            $autoClosed                 => $checkOut,
+            default                     => null,
+        };
         $seconds = 0;
         for ($i = 1, $count = count($timeline); $i < $count; $i++) {
             [$from, $fromInside] = $timeline[$i - 1];
             [$to, $toInside] = $timeline[$i];
-            if ($fromInside && $toInside && $to > $from) {
-                $seconds += $deadline === null ? $to - $from : max(0, min($to, $deadline) - $from);
+            if (! $fromInside) {
+                continue;
             }
+            if (! $toInside) {
+                $to = min($to, $from + $allowance);
+            }
+            $seconds += max(0, ($deadline === null ? $to : min($to, $deadline)) - $from);
+        }
+
+        [$last, $lastInside] = end($timeline);
+        if ($checkOut !== null && $lastInside) {
+            $seconds += max(0, min($checkOut - $last, $allowance));
         }
         return $seconds;
+    }
+
+    /**
+     * Whether a stored reading was on site, allowing for its GPS accuracy. Readings saved before that allowance
+     * existed are judged again here. Null when there is no reading or it is too rough to tell.
+     */
+    private static function wasInside(mixed $inside, mixed $distance, mixed $accuracy, ?float $radius): ?bool
+    {
+        if ($inside === null) {
+            return null;
+        }
+        if ((bool) $inside) {
+            return true;
+        }
+        if ($distance === null || $accuracy === null || $radius === null) {
+            return false;
+        }
+        $limit = config(Attendance::class)->maxAccuracyMeters;
+        if ((float) $distance - min((float) $accuracy, $limit) <= $radius) {
+            return true;
+        }
+        return (float) $accuracy > $limit ? null : false;
     }
 
     /** Recalculates and stores a session's on-site seconds from its current location trail. */
@@ -67,15 +112,16 @@ final class AttendanceReport
     {
         $db = db_connect();
         $row = $db->table('attendance_sessions s')
-            ->select('s.*, e.shift_hours AS employee_shift_hours')
+            ->select('s.*, e.shift_hours AS employee_shift_hours, p.radius_m AS project_radius_m')
             ->join('employees e', 'e.id = s.employee_id', 'left')
+            ->join('projects p', 'p.id = s.project_id', 'left')
             ->where('s.id', $sessionId)
             ->get()->getRowArray();
         if (! $row) {
             return;
         }
         $points = $db->table('attendance_location_logs')
-            ->select('captured_at, inside_boundary')
+            ->select('captured_at, inside_boundary, distance_m, accuracy')
             ->where('session_id', $sessionId)
             ->orderBy('captured_at', 'ASC')
             ->get()->getResultArray();

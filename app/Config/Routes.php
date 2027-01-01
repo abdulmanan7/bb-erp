@@ -116,6 +116,7 @@ $routes->group('api', static function (RouteCollection $routes) {
         $routes->get('team/(:segment)/attendance', 'Api\Mobile\Team::attendance/$1', ['filter' => 'auth:mobile,team.view']);
         $routes->get('executive/summary', 'Api\Mobile\Executive::summary', ['filter' => 'auth:mobile,executive.view']);
         $routes->get('executive/heads/(:segment)', 'Api\Mobile\Executive::head/$1', ['filter' => 'auth:mobile,executive.view']);
+        $routes->get('executive/outstanding/(:segment)', 'Api\Mobile\Executive::outstanding/$1', ['filter' => 'auth:mobile,executive.view']);
         $routes->get('vouchers', 'Api\Mobile\Vouchers::index', ['filter' => 'auth:mobile,vouchers.manage']);
         $routes->post('vouchers', 'Api\Vouchers::create', ['filter' => 'auth:mobile,vouchers.manage']);
         $routes->get('vouchers/heads', 'Api\Mobile\Vouchers::heads', ['filter' => 'auth:mobile,vouchers.manage']);
